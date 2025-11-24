@@ -1,61 +1,97 @@
 cmake_minimum_required(VERSION 3.16)
 project(excavator_dual_graph)
 
-set(CATKIN_PACKAGE_DEPENDENCIES
+#
+# Find dependencies
+#
+find_package(ament_cmake REQUIRED)
+find_package(graph_msf REQUIRED)
+find_package(graph_msf_ros REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(GTSAM REQUIRED)
+
+# Optional: clang tooling
+find_package(cmake_clang_tools QUIET)
+
+#
+# Build settings
+#
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+#
+# Library
+#
+add_library(${PROJECT_NAME}
+  src/lib/ExcavatorEstimator.cpp
+  src/lib/readParams.cpp
+  src/lib/ExcavatorStaticTransforms.cpp
+)
+
+target_include_directories(${PROJECT_NAME}
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+
+ament_target_dependencies(${PROJECT_NAME}
   graph_msf
   graph_msf_ros
   geometry_msgs
   nav_msgs
   sensor_msgs
-  roscpp
+  rclcpp
   std_msgs
-  tf
+  tf2
+  tf2_ros
   message_filters
 )
 
-find_package(catkin REQUIRED COMPONENTS
-  ${CATKIN_PACKAGE_DEPENDENCIES}
-)
+# Link GTSAM (plain signature only)
+if(GTSAM_LIBRARIES)
+  target_link_libraries(${PROJECT_NAME} ${GTSAM_LIBRARIES})
+endif()
 
-#find_package(Eigen3 REQUIRED)
-#message("Eigen Version:" ${EIGEN3_VERSION_STRING})
-#message("Eigen Path:" ${Eigen3_DIR})
+if(GTSAM_UNSTABLE_LIBRARIES)
+  target_link_libraries(${PROJECT_NAME} ${GTSAM_UNSTABLE_LIBRARIES})
+endif()
 
-catkin_package(
-  INCLUDE_DIRS include
-  LIBRARIES ${PROJECT_NAME}
-  CATKIN_DEPENDS ${CATKIN_PACKAGE_DEPENDENCIES}
-)
-
-###########
-## Build ##
-###########
-set(CMAKE_CXX_STANDARD 14)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include_directories(
-        include
-        ${catkin_INCLUDE_DIRS}
-)
-
-# Library
-add_library(${PROJECT_NAME}
-        src/lib/ExcavatorEstimator.cpp
-        src/lib/readParams.cpp
-        src/lib/ExcavatorStaticTransforms.cpp
-        )
-target_link_libraries(${PROJECT_NAME}
-        ${catkin_LIBRARIES})
-
-# Executable
+#
+# Executable node
+#
 add_executable(${PROJECT_NAME}_node src/dual_graph_node.cpp)
+
+target_include_directories(${PROJECT_NAME}_node
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+
+ament_target_dependencies(${PROJECT_NAME}_node
+  graph_msf
+  graph_msf_ros
+  geometry_msgs
+  nav_msgs
+  sensor_msgs
+  rclcpp
+  std_msgs
+  tf2
+  tf2_ros
+  message_filters
+)
+
+# Link node with library — plain signature, avoids error
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
 
-add_dependencies(${PROJECT_NAME}
-        ${catkin_EXPORTED_TARGETS})
-
-# Add clang tooling
-find_package(cmake_clang_tools QUIET)
+#
+# Optional clang tooling
+#
 if(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
   add_clang_tooling(
     TARGET ${PROJECT_NAME}
@@ -63,23 +99,45 @@ if(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
     CT_HEADER_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include
     CF_FIX
   )
-endif(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
+endif()
 
-#############
-## Install ##
-#############
-
-install(TARGETS ${PROJECT_NAME}
-  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+#
+# Install
+#
+install(
+  TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_node
+  EXPORT export_${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 
-install(DIRECTORY include/${PROJECT_NAME}/
-        DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
+install(
+  DIRECTORY include/${PROJECT_NAME}/
+  DESTINATION include/${PROJECT_NAME}
 )
 
-## Mark cpp header files for installation
-install(DIRECTORY config launch rviz
-  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+install(
+  DIRECTORY config launch rviz
+  DESTINATION share/${PROJECT_NAME}
 )
+
+#
+# Export to downstream packages
+#
+ament_export_include_directories(include)
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(
+  graph_msf
+  graph_msf_ros
+  geometry_msgs
+  nav_msgs
+  sensor_msgs
+  rclcpp
+  std_msgs
+  tf2
+  tf2_ros
+  message_filters
+)
+
+ament_package()

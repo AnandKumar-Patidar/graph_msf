@@ -9,15 +9,17 @@ Please see the LICENSE file that has been included as part of this package.
 #include "graph_msf_ros/extrinsics/StaticTransformsTf.h"
 
 // ROS
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
 
 // Workspace
 #include "graph_msf_ros/util/conversions.h"
 
 namespace graph_msf {
 
-StaticTransformsTf::StaticTransformsTf(ros::NodeHandle& privateNode) {
+StaticTransformsTf::StaticTransformsTf(std::shared_ptr<rclcpp::Node> node) {
   std::cout << YELLOW_START << "StaticTransformsTf" << GREEN_START << " Initializing static transforms..." << COLOR_END << std::endl;
+  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(node->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 }
 
 }  // namespace graph_msf

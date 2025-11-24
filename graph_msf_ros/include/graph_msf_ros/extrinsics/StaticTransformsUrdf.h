@@ -11,7 +11,8 @@ Please see the LICENSE file that has been included as part of this package.
 // ROS
 #include <kdl/tree.hpp>
 #include <kdl_parser/kdl_parser.hpp>
-#include "urdf/model.h"
+#include <urdf/urdf/model.h>
+#include <rclcpp/rclcpp.hpp>
 
 // Workspace
 #include "graph_msf/StaticTransforms.h"
@@ -21,7 +22,7 @@ namespace graph_msf {
 
 class StaticTransformsUrdf : public StaticTransforms {
  public:
-  StaticTransformsUrdf(ros::NodeHandle& privateNode);
+  StaticTransformsUrdf(std::shared_ptr<rclcpp::Node> node);
   void setup();
 
  protected:
@@ -39,11 +40,11 @@ class StaticTransformsUrdf : public StaticTransforms {
 
   // Methods
   void getRootTransformations(const KDL::SegmentMap::const_iterator element, std::string rootName = "");
-  tf::Transform kdlToTransform(const KDL::Frame& k);
+  tf2::Transform kdlToTransform(const KDL::Frame& k);
 
  private:
   virtual void findTransformations() = 0;
-  ros::NodeHandle privateNode_;
+  std::shared_ptr<rclcpp::Node> node_;
 };
 }  // namespace graph_msf
 #endif  // end StaticTransformsUrdf_H

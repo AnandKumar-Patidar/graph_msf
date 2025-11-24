@@ -22,11 +22,11 @@ void printKey(const std::string& key, std::vector<double> vector) {
   }
   std::cout << std::endl;
 }
-// Simon Kerscher: Implementation of Templating
+
 template <typename T>
-T tryGetParam(const std::string& key, const ros::NodeHandle& privateNode) {
+T tryGetParam(const std::string& key, std::shared_ptr<rclcpp::Node> node) {
   T value;
-  if (privateNode.getParam(key, value)) {
+  if (node->get_parameter(key, value)) {
     printKey(key, value);
     return value;
   } else {
@@ -34,138 +34,167 @@ T tryGetParam(const std::string& key, const ros::NodeHandle& privateNode) {
   }
 }
 
-void ExcavatorEstimator::readParams_(const ros::NodeHandle& privateNode) {
-  // Variables for parameter fetching
-  double dParam;
-  int iParam;
-  bool bParam;
-  std::string sParam;
-
+void ExcavatorEstimator::readParams_(std::shared_ptr<rclcpp::Node> node) {
   if (!graphConfigPtr_) {
     throw std::runtime_error("ExcavatorEstimator: graphConfigPtr must be initialized.");
   }
 
+  // Declare all parameters
+  node->declare_parameter<bool>("launch/usingGnss", false);
+  node->declare_parameter<std::string>("extrinsics/mapFrame", "");
+  node->declare_parameter<std::string>("extrinsics/odomFrame", "");
+  node->declare_parameter<std::string>("extrinsics/baseLinkFrame", "");
+  node->declare_parameter<std::string>("extrinsics/imuFrame", "");
+  node->declare_parameter<std::string>("extrinsics/lidarFrame", "");
+  node->declare_parameter<std::string>("extrinsics/cabinFrame", "");
+  node->declare_parameter<std::string>("extrinsics/gnssFrame1", "");
+  node->declare_parameter<std::string>("extrinsics/gnssFrame2", "");
+  node->declare_parameter<std::string>("launch/imuGravityDirection", "");
+  node->declare_parameter<double>("sensor_params/imuRate", 0.0);
+  node->declare_parameter<double>("sensor_params/imuBufferLength", 0.0);
+  node->declare_parameter<double>("sensor_params/lidarOdometryRate", 0.0);
+  node->declare_parameter<double>("sensor_params/gnssRate", 0.0);
+  node->declare_parameter<double>("sensor_params/imuTimeOffset", 0.0);
+  node->declare_parameter<bool>("graph_params/useIsam", false);
+  node->declare_parameter<double>("graph_params/smootherLag", 0.0);
+  node->declare_parameter<int>("graph_params/additionalOptimizationIterations", 0);
+  node->declare_parameter<bool>("graph_params/findUnusedFactorSlots", false);
+  node->declare_parameter<bool>("graph_params/enableDetailedResults", false);
+  node->declare_parameter<bool>("graph_params/usingFallbackGraph", false);
+  node->declare_parameter<double>("outlier_params/gnssOutlierThreshold", 0.0);
+  node->declare_parameter<double>("noise_params/accNoiseDensity", 0.0);
+  node->declare_parameter<double>("noise_params/accBiasRandomWalk", 0.0);
+  node->declare_parameter<double>("noise_params/accBiasPrior", 0.0);
+  node->declare_parameter<double>("noise_params/gyrNoiseDensity", 0.0);
+  node->declare_parameter<double>("noise_params/gyrBiasRandomWalk", 0.0);
+  node->declare_parameter<double>("noise_params/gyrBiasPrior", 0.0);
+  node->declare_parameter<double>("noise_params/integrationNoiseDensity", 0.0);
+  node->declare_parameter<double>("noise_params/biasAccOmegaPreInt", 0.0);
+  node->declare_parameter<std::vector<double>>("noise_params/poseBetweenNoise", std::vector<double>(6, 0.0));
+  node->declare_parameter<std::vector<double>>("noise_params/poseUnaryNoise", std::vector<double>(6, 0.0));
+  node->declare_parameter<double>("noise_params/gnssPositionUnaryNoise", 0.0);
+  node->declare_parameter<double>("noise_params/gnssHeadingUnaryNoise", 0.0);
+  node->declare_parameter<double>("relinearization_params/positionReLinTh", 0.0);
+  node->declare_parameter<double>("relinearization_params/rotationReLinTh", 0.0);
+  node->declare_parameter<double>("relinearization_params/velocityReLinTh", 0.0);
+  node->declare_parameter<double>("relinearization_params/accBiasReLinTh", 0.0);
+  node->declare_parameter<double>("relinearization_params/gyroBiasReLinTh", 0.0);
+  node->declare_parameter<int>("relinearization_params/relinearizeSkip", 0);
+  node->declare_parameter<bool>("relinearization_params/enableRelinearization", false);
+  node->declare_parameter<bool>("relinearization_params/evaluateNonlinearError", false);
+  node->declare_parameter<bool>("relinearization_params/cacheLinearizedFactors", false);
+  node->declare_parameter<bool>("relinearization_params/enablePartialRelinearizationCheck", false);
+  node->declare_parameter<int>("common_params/verbosity", 0);
+  node->declare_parameter<bool>("gnss/useGnssReference", false);
+  node->declare_parameter<double>("gnss/referenceLatitude", 0.0);
+  node->declare_parameter<double>("gnss/referenceLongitude", 0.0);
+  node->declare_parameter<double>("gnss/referenceAltitude", 0.0);
+  node->declare_parameter<double>("gnss/referenceHeading", 0.0);
+
   // Configuration
-  /// Using Gnss
-  graphConfigPtr_->usingGnssFlag = tryGetParam<bool>("launch/usingGnss", privateNode);
+  graphConfigPtr_->usingGnssFlag = tryGetParam<bool>("launch/usingGnss", node);
 
   // Set frames
-  /// Map
-  std::string frame = tryGetParam<std::string>("extrinsics/mapFrame", privateNode);
+  std::string frame = tryGetParam<std::string>("extrinsics/mapFrame", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setMapFrame(frame);
-  /// Odom
-  frame = tryGetParam<std::string>("extrinsics/odomFrame", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/odomFrame", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setOdomFrame(frame);
-  /// base_link
-  frame = tryGetParam<std::string>("extrinsics/baseLinkFrame", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/baseLinkFrame", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setBaseLinkFrame(frame);
-  /// IMU
-  //// Cabin IMU
-  frame = tryGetParam<std::string>("extrinsics/imuFrame", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/imuFrame", node);
   staticTransformsPtr_->setImuFrame(frame);
-  /// LiDAR frame
-  frame = tryGetParam<std::string>("extrinsics/lidarFrame", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/lidarFrame", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setLidarFrame(frame);
-  /// Cabin frame
-  frame = tryGetParam<std::string>("extrinsics/cabinFrame", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/cabinFrame", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setCabinFrame(frame);
-  /// Left Gnss frame
-  frame = tryGetParam<std::string>("extrinsics/gnssFrame1", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/gnssFrame1", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setLeftGnssFrame(frame);
-  /// Right Gnss frame
-  frame = tryGetParam<std::string>("extrinsics/gnssFrame2", privateNode);
+  frame = tryGetParam<std::string>("extrinsics/gnssFrame2", node);
   dynamic_cast<ExcavatorStaticTransforms*>(staticTransformsPtr_.get())->setRightGnssFrame(frame);
 
   // IMU gravity definition
-  graphConfigPtr_->imuGravityDirection = tryGetParam<std::string>("launch/imuGravityDirection", privateNode);
+  graphConfigPtr_->imuGravityDirection = tryGetParam<std::string>("launch/imuGravityDirection", node);
 
   // Factor Graph Parameters
-  graphConfigPtr_->imuRate = tryGetParam<double>("sensor_params/imuRate", privateNode);
+  graphConfigPtr_->imuRate = tryGetParam<double>("sensor_params/imuRate", node);
   graphConfigPtr_->maxSearchDeviation = 1.0 / graphConfigPtr_->imuRate;
-  graphConfigPtr_->imuBufferLength = tryGetParam<double>("sensor_params/imuBufferLength", privateNode);
-  lidarRate_ = tryGetParam<double>("sensor_params/lidarOdometryRate", privateNode);
-  gnssLeftRate_ = tryGetParam<double>("sensor_params/gnssRate", privateNode);
-  gnssRightRate_ = tryGetParam<double>("sensor_params/gnssRate", privateNode);
-  graphConfigPtr_->imuTimeOffset = tryGetParam<double>("sensor_params/imuTimeOffset", privateNode);
-  graphConfigPtr_->useIsam = tryGetParam<bool>("graph_params/useIsam", privateNode);
-  graphConfigPtr_->smootherLag = tryGetParam<double>("graph_params/smootherLag", privateNode);
+  graphConfigPtr_->imuBufferLength = tryGetParam<double>("sensor_params/imuBufferLength", node);
+  lidarRate_ = tryGetParam<double>("sensor_params/lidarOdometryRate", node);
+  gnssLeftRate_ = tryGetParam<double>("sensor_params/gnssRate", node);
+  gnssRightRate_ = tryGetParam<double>("sensor_params/gnssRate", node);
+  graphConfigPtr_->imuTimeOffset = tryGetParam<double>("sensor_params/imuTimeOffset", node);
+  graphConfigPtr_->useIsam = tryGetParam<bool>("graph_params/useIsam", node);
+  graphConfigPtr_->smootherLag = tryGetParam<double>("graph_params/smootherLag", node);
 
-  // TODO --> replace
-  graphConfigPtr_->additionalIterations = tryGetParam<int>("graph_params/additionalOptimizationIterations", privateNode);
-  graphConfigPtr_->findUnusedFactorSlots = tryGetParam<bool>("graph_params/findUnusedFactorSlots", privateNode);
-  graphConfigPtr_->enableDetailedResults = tryGetParam<bool>("graph_params/enableDetailedResults", privateNode);
-  graphConfigPtr_->usingFallbackGraphFlag = tryGetParam<bool>("graph_params/usingFallbackGraph", privateNode);
+  graphConfigPtr_->additionalIterations = tryGetParam<int>("graph_params/additionalOptimizationIterations", node);
+  graphConfigPtr_->findUnusedFactorSlots = tryGetParam<bool>("graph_params/findUnusedFactorSlots", node);
+  graphConfigPtr_->enableDetailedResults = tryGetParam<bool>("graph_params/enableDetailedResults", node);
+  graphConfigPtr_->usingFallbackGraphFlag = tryGetParam<bool>("graph_params/usingFallbackGraph", node);
 
   // Outlier Parameters
-  graphConfigPtr_->gnssOutlierThresold = tryGetParam<double>("outlier_params/gnssOutlierThreshold", privateNode);
+  graphConfigPtr_->gnssOutlierThresold = tryGetParam<double>("outlier_params/gnssOutlierThreshold", node);
 
   // Noise Parameters
-  /// Accelerometer
-
-  graphConfigPtr_->accNoiseDensity = tryGetParam<double>("noise_params/accNoiseDensity", privateNode);
-  graphConfigPtr_->accBiasRandomWalk = tryGetParam<double>("noise_params/accBiasRandomWalk", privateNode);
+  graphConfigPtr_->accNoiseDensity = tryGetParam<double>("noise_params/accNoiseDensity", node);
+  graphConfigPtr_->accBiasRandomWalk = tryGetParam<double>("noise_params/accBiasRandomWalk", node);
   {
-    const double accBiasPrior = tryGetParam<double>("noise_params/accBiasPrior", privateNode);
+    const double accBiasPrior = tryGetParam<double>("noise_params/accBiasPrior", node);
     graphConfigPtr_->accBiasPrior = Eigen::Vector3d(accBiasPrior, accBiasPrior, accBiasPrior);
   }
-  /// Gyro
-  graphConfigPtr_->gyroNoiseDensity = tryGetParam<double>("noise_params/gyrNoiseDensity", privateNode);
-  graphConfigPtr_->gyroBiasRandomWalk = tryGetParam<double>("noise_params/gyrBiasRandomWalk", privateNode);
+  graphConfigPtr_->gyroNoiseDensity = tryGetParam<double>("noise_params/gyrNoiseDensity", node);
+  graphConfigPtr_->gyroBiasRandomWalk = tryGetParam<double>("noise_params/gyrBiasRandomWalk", node);
   {
-    const double gyroBiasPrior = tryGetParam<double>("noise_params/gyrBiasPrior", privateNode);
+    const double gyroBiasPrior = tryGetParam<double>("noise_params/gyrBiasPrior", node);
     graphConfigPtr_->gyroBiasPrior = Eigen::Vector3d(gyroBiasPrior, gyroBiasPrior, gyroBiasPrior);
   }
-  /// Preintegration
-  graphConfigPtr_->integrationNoiseDensity = tryGetParam<double>("noise_params/integrationNoiseDensity", privateNode);
-  graphConfigPtr_->biasAccOmegaPreint = tryGetParam<double>("noise_params/biasAccOmegaPreInt", privateNode);
-  /// LiDAR Odometry
+  graphConfigPtr_->integrationNoiseDensity = tryGetParam<double>("noise_params/integrationNoiseDensity", node);
+  graphConfigPtr_->biasAccOmegaPreint = tryGetParam<double>("noise_params/biasAccOmegaPreInt", node);
   {
-    const auto poseBetweenNoise = tryGetParam<std::vector<double>>("noise_params/poseBetweenNoise", privateNode);  // roll,pitch,yaw,x,y,z
+    const auto poseBetweenNoise = tryGetParam<std::vector<double>>("noise_params/poseBetweenNoise", node);
     poseBetweenNoise_ << poseBetweenNoise[0], poseBetweenNoise[1], poseBetweenNoise[2], poseBetweenNoise[3], poseBetweenNoise[4],
         poseBetweenNoise[5];
   }
   {
-    const auto poseUnaryNoise = tryGetParam<std::vector<double>>("noise_params/poseUnaryNoise", privateNode);  // roll,pitch,yaw,x,y,z
+    const auto poseUnaryNoise = tryGetParam<std::vector<double>>("noise_params/poseUnaryNoise", node);
     poseUnaryNoise_ << poseUnaryNoise[0], poseUnaryNoise[1], poseUnaryNoise[2], poseUnaryNoise[3], poseUnaryNoise[4], poseUnaryNoise[5];
   }
-  /// Gnss
-  gnssPositionUnaryNoise_ = tryGetParam<double>("noise_params/gnssPositionUnaryNoise", privateNode);
-  gnssHeadingUnaryNoise_ = tryGetParam<double>("noise_params/gnssHeadingUnaryNoise", privateNode);
+  gnssPositionUnaryNoise_ = tryGetParam<double>("noise_params/gnssPositionUnaryNoise", node);
+  gnssHeadingUnaryNoise_ = tryGetParam<double>("noise_params/gnssHeadingUnaryNoise", node);
 
   // Relinearization
-  graphConfigPtr_->positionReLinTh = tryGetParam<double>("relinearization_params/positionReLinTh", privateNode);
-  graphConfigPtr_->rotationReLinTh = tryGetParam<double>("relinearization_params/rotationReLinTh", privateNode);
-  graphConfigPtr_->velocityReLinTh = tryGetParam<double>("relinearization_params/velocityReLinTh", privateNode);
-  graphConfigPtr_->accBiasReLinTh = tryGetParam<double>("relinearization_params/accBiasReLinTh", privateNode);
-  graphConfigPtr_->gyroBiasReLinTh = tryGetParam<double>("relinearization_params/gyrBiasReLinTh", privateNode);
-  graphConfigPtr_->relinearizeSkip = tryGetParam<int>("relinearization_params/relinearizeSkip", privateNode);
-  graphConfigPtr_->enableRelinearization = tryGetParam<bool>("relinearization_params/enableRelinearization", privateNode);
-  graphConfigPtr_->evaluateNonlinearError = tryGetParam<bool>("relinearization_params/evaluateNonlinearError", privateNode);
-  graphConfigPtr_->cacheLinearizedFactors = tryGetParam<bool>("relinearization_params/cacheLinearizedFactors", privateNode);
+  graphConfigPtr_->positionReLinTh = tryGetParam<double>("relinearization_params/positionReLinTh", node);
+  graphConfigPtr_->rotationReLinTh = tryGetParam<double>("relinearization_params/rotationReLinTh", node);
+  graphConfigPtr_->velocityReLinTh = tryGetParam<double>("relinearization_params/velocityReLinTh", node);
+  graphConfigPtr_->accBiasReLinTh = tryGetParam<double>("relinearization_params/accBiasReLinTh", node);
+  graphConfigPtr_->gyroBiasReLinTh = tryGetParam<double>("relinearization_params/gyroBiasReLinTh", node);
+  graphConfigPtr_->relinearizeSkip = tryGetParam<int>("relinearization_params/relinearizeSkip", node);
+  graphConfigPtr_->enableRelinearization = tryGetParam<bool>("relinearization_params/enableRelinearization", node);
+  graphConfigPtr_->evaluateNonlinearError = tryGetParam<bool>("relinearization_params/evaluateNonlinearError", node);
+  graphConfigPtr_->cacheLinearizedFactors = tryGetParam<bool>("relinearization_params/cacheLinearizedFactors", node);
   graphConfigPtr_->enablePartialRelinearizationCheck =
-      tryGetParam<bool>("relinearization_params/enablePartialRelinearizationCheck", privateNode);
+      tryGetParam<bool>("relinearization_params/enablePartialRelinearizationCheck", node);
 
   // Common Parameters
-  verboseLevel_ = tryGetParam<int>("common_params/verbosity", privateNode);
+  verboseLevel_ = tryGetParam<int>("common_params/verbosity", node);
   graphConfigPtr_->verboseLevel = verboseLevel_;
 
   if (graphConfigPtr_->usingGnssFlag) {
     // Gnss parameters
-    gnssHandlerPtr_->usingGnssReferenceFlag = tryGetParam<bool>("gnss/useGnssReference", privateNode);
+    gnssHandlerPtr_->usingGnssReferenceFlag = tryGetParam<bool>("gnss/useGnssReference", node);
     {
-      const double referenceLatitude = tryGetParam<double>("gnss/referenceLatitude", privateNode);
+      const double referenceLatitude = tryGetParam<double>("gnss/referenceLatitude", node);
       gnssHandlerPtr_->setGnssReferenceLatitude(referenceLatitude);
     }
     {
-      const double referenceLongitude = tryGetParam<double>("gnss/referenceLongitude", privateNode);
+      const double referenceLongitude = tryGetParam<double>("gnss/referenceLongitude", node);
       gnssHandlerPtr_->setGnssReferenceLongitude(referenceLongitude);
     }
     {
-      const double referenceAltitude = tryGetParam<double>("gnss/referenceAltitude", privateNode);
+      const double referenceAltitude = tryGetParam<double>("gnss/referenceAltitude", node);
       gnssHandlerPtr_->setGnssReferenceAltitude(referenceAltitude);
     }
     {
-      const double referenceHeading = tryGetParam<double>("gnss/referenceHeading", privateNode);
+      const double referenceHeading = tryGetParam<double>("gnss/referenceHeading", node);
       gnssHandlerPtr_->setGnssReferenceHeading(referenceHeading);
     }
   }

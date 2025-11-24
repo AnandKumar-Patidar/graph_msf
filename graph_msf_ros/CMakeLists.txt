@@ -1,63 +1,57 @@
 cmake_minimum_required(VERSION 3.16)
 project(graph_msf_ros)
 
-set(CATKIN_PACKAGE_DEPENDENCIES
-  roscpp
-  graph_msf
-  kdl_parser
-  nav_msgs
-  tf
-)
-
-find_package(catkin REQUIRED COMPONENTS
-  ${CATKIN_PACKAGE_DEPENDENCIES}
-)
-
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(graph_msf REQUIRED)
+find_package(kdl_parser REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(urdf REQUIRED)
+find_package(urdfdom_headers REQUIRED)
 find_package(Eigen3 REQUIRED)
-message("Eigen Version:" ${EIGEN3_VERSION_STRING})
-message("Eigen Path:" ${Eigen3_DIR})
 
-link_directories(${PCL_LIBRARY_DIRS})
-add_definitions(${PCL_DEFINITIONS})
-
-#generate_messages(
-#  DEPENDENCIES
-#  std_msgs
-#)
-
-catkin_package(
-  CATKIN_DEPENDS ${CATKIN_PACKAGE_DEPENDENCIES}
-  DEPENDS EIGEN3 PCL
-  INCLUDE_DIRS include
-  LIBRARIES ${PROJECT_NAME}
-)
+# Add clang tooling
+find_package(cmake_clang_tools QUIET)
 
 ###########
 ## Build ##
 ###########
-set(CMAKE_CXX_STANDARD 14)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
 
 include_directories(
-        include
-        ${catkin_INCLUDE_DIRS}
-        ${GTSAM_INCLUDE_DIR}
-        ${PCL_INCLUDE_DIRS}
-        ${Python3_INCLUDE_DIRS}
+  include
+  ${EIGEN3_INCLUDE_DIR}
+  /opt/ros/humble/include
 )
 
 # Library
 add_library(${PROJECT_NAME}
-        src/lib/StaticTransformsTf.cpp
-        src/lib/StaticTransformsUrdf.cpp
-        src/lib/GraphMsfRos.cpp
+  src/lib/StaticTransformsTf.cpp
+  src/lib/StaticTransformsUrdf.cpp
+  src/lib/GraphMsfRos.cpp
 )
-target_link_libraries(${PROJECT_NAME} ${catkin_LIBRARIES})
 
-add_dependencies(${PROJECT_NAME} ${catkin_EXPORTED_TARGETS})
+ament_target_dependencies(${PROJECT_NAME}
+  rclcpp
+  graph_msf
+  kdl_parser
+  nav_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  sensor_msgs
+  geometry_msgs
+  urdf
+)
 
 # Add clang tooling
-find_package(cmake_clang_tools QUIET)
 if(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
   add_clang_tooling(
     TARGET ${PROJECT_NAME}
@@ -65,23 +59,39 @@ if(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
     CT_HEADER_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include
     CF_FIX
   )
-endif(cmake_clang_tools_FOUND AND NOT DEFINED NO_CLANG_TOOLING)
+endif()
 
 #############
 ## Install ##
 #############
 
 install(TARGETS ${PROJECT_NAME}
-  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+  EXPORT export_${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
 )
 
 install(DIRECTORY include/${PROJECT_NAME}/
-        DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
+  DESTINATION include/${PROJECT_NAME}
 )
 
-## Mark cpp header files for installation
 install(DIRECTORY launch config rviz
-  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+  DESTINATION share/${PROJECT_NAME}
 )
+
+ament_export_include_directories(include)
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(
+  rclcpp
+  graph_msf
+  kdl_parser
+  nav_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  sensor_msgs
+  geometry_msgs
+)
+
+ament_package()

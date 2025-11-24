@@ -9,7 +9,9 @@ Please see the LICENSE file that has been included as part of this package.
 #define StaticTransformsUrdf_H
 
 // ROS
-#include <tf/transform_listener.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+#include <rclcpp/rclcpp.hpp>
 
 // Workspace
 #include "graph_msf/StaticTransforms.h"
@@ -18,13 +20,14 @@ namespace graph_msf {
 
 class StaticTransformsTf : public StaticTransforms {
  public:
-  StaticTransformsTf(ros::NodeHandle& privateNode);
+  StaticTransformsTf(std::shared_ptr<rclcpp::Node> node);
 
  protected:
   virtual void findTransformations() = 0;
 
   // Members
-  tf::TransformListener listener_;
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 };
 }  // namespace graph_msf
 #endif  // end StaticTransformsUrdf_H

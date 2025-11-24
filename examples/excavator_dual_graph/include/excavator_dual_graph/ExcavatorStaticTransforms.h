@@ -5,16 +5,17 @@ This file is released under the "BSD-3-Clause License".
 Please see the LICENSE file that has been included as part of this package.
  */
 
-#ifndef ExcavatorStaticTransforms_H
-#define ExcavatorStaticTransforms_H
+#ifndef EXCAVATORSTATICTRANSFORMS_H
+#define EXCAVATORSTATICTRANSFORMS_H
 // Workspace
+#include <rclcpp/rclcpp.hpp>
 #include "graph_msf_ros/extrinsics/StaticTransformsTf.h"
 
 namespace excavator_se {
 
 class ExcavatorStaticTransforms : public graph_msf::StaticTransformsTf {
  public:
-  ExcavatorStaticTransforms(std::shared_ptr<ros::NodeHandle> privateNodePtr);
+  ExcavatorStaticTransforms(std::shared_ptr<rclcpp::Node> nodePtr);
 
   // Setters
   void setMapFrame(const std::string& s) { mapFrame_ = s; }

@@ -8,14 +8,18 @@ Please see the LICENSE file that has been included as part of this package.
 #ifndef MENZI_SIM_WS_202111_EIGEN_CONVERSIONS_H
 #define MENZI_SIM_WS_202111_EIGEN_CONVERSIONS_H
 
-#include <nav_msgs/Odometry.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <geometry_msgs/msg/transform.hpp>
+#include <tf2/LinearMath/Transform.h>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <Eigen/Dense>
 
 namespace graph_msf {
 
-inline void odomMsgToEigen(const nav_msgs::Odometry& odomLidar, Eigen::Matrix4d& T) {
-  tf::Quaternion tf_q;
-  tf::quaternionMsgToTF(odomLidar.pose.pose.orientation, tf_q);
+inline void odomMsgToEigen(const nav_msgs::msg::Odometry& odomLidar, Eigen::Matrix4d& T) {
+  tf2::Quaternion tf_q;
+  tf2::fromMsg(odomLidar.pose.pose.orientation, tf_q);
   Eigen::Vector3d t(odomLidar.pose.pose.position.x, odomLidar.pose.pose.position.y, odomLidar.pose.pose.position.z);
   Eigen::Quaternion<double> q(tf_q.getW(), tf_q.getX(), tf_q.getY(), tf_q.getZ());
   T.setIdentity();
@@ -23,31 +27,31 @@ inline void odomMsgToEigen(const nav_msgs::Odometry& odomLidar, Eigen::Matrix4d&
   T.block<3, 1>(0, 3) = t;
 }
 
-inline void odomMsgToTf(const nav_msgs::Odometry& odomLidar, tf::Transform& T) {
-  tf::Quaternion tf_q;
-  tf::quaternionMsgToTF(odomLidar.pose.pose.orientation, tf_q);
-  tf::Vector3 tf_t(odomLidar.pose.pose.position.x, odomLidar.pose.pose.position.y, odomLidar.pose.pose.position.z);
-  T = tf::Transform(tf_q, tf_t);
+inline void odomMsgToTf2(const nav_msgs::msg::Odometry& odomLidar, tf2::Transform& T) {
+  tf2::Quaternion tf_q;
+  tf2::fromMsg(odomLidar.pose.pose.orientation, tf_q);
+  tf2::Vector3 tf_t(odomLidar.pose.pose.position.x, odomLidar.pose.pose.position.y, odomLidar.pose.pose.position.z);
+  T = tf2::Transform(tf_q, tf_t);
 }
 
-inline tf::Transform matrix3ToTf(const Eigen::Matrix3d& R) {
+inline tf2::Transform matrix3ToTf2(const Eigen::Matrix3d& R) {
   Eigen::Quaterniond q(R);
-  tf::Transform tf_R;
-  tf_R.setRotation(tf::Quaternion(q.x(), q.y(), q.z(), q.w()));
-  tf_R.setOrigin(tf::Vector3(0.0, 0.0, 0.0));
+  tf2::Transform tf_R;
+  tf_R.setRotation(tf2::Quaternion(q.x(), q.y(), q.z(), q.w()));
+  tf_R.setOrigin(tf2::Vector3(0.0, 0.0, 0.0));
   return tf_R;
 }
 
-inline tf::Transform matrix4ToTf(const Eigen::Matrix4d& T) {
+inline tf2::Transform matrix4ToTf2(const Eigen::Matrix4d& T) {
   Eigen::Quaterniond q(T.block<3, 3>(0, 0));
-  tf::Transform tf_T;
-  tf_T.setRotation(tf::Quaternion(q.x(), q.y(), q.z(), q.w()));
-  tf_T.setOrigin(tf::Vector3(T(0, 3), T(1, 3), T(2, 3)));
+  tf2::Transform tf_T;
+  tf_T.setRotation(tf2::Quaternion(q.x(), q.y(), q.z(), q.w()));
+  tf_T.setOrigin(tf2::Vector3(T(0, 3), T(1, 3), T(2, 3)));
   return tf_T;
 }
 
-inline void tfToMatrix4(const tf::Transform& tf_T, Eigen::Matrix4d& T) {
-  tf::Quaternion tf_q = tf_T.getRotation();
+inline void tf2ToMatrix4(const tf2::Transform& tf_T, Eigen::Matrix4d& T) {
+  tf2::Quaternion tf_q = tf_T.getRotation();
   Eigen::Quaternion<double> q(tf_q.getW(), tf_q.getX(), tf_q.getY(), tf_q.getZ());
   Eigen::Vector3d t(tf_T.getOrigin().getX(), tf_T.getOrigin().getY(), tf_T.getOrigin().getZ());
   T.setIdentity();
@@ -55,11 +59,11 @@ inline void tfToMatrix4(const tf::Transform& tf_T, Eigen::Matrix4d& T) {
   T.block<3, 1>(0, 3) = t;
 }
 
-inline tf::Transform pose3ToTf(const Eigen::Matrix3d& T) {
+inline tf2::Transform pose3ToTf2(const Eigen::Matrix3d& T) {
   Eigen::Quaterniond q(T);
-  tf::Transform tf_T;
-  tf_T.setRotation(tf::Quaternion(q.x(), q.y(), q.z(), q.w()));
-  tf_T.setOrigin(tf::Vector3(T(0, 3), T(1, 3), T(2, 3)));
+  tf2::Transform tf_T;
+  tf_T.setRotation(tf2::Quaternion(q.x(), q.y(), q.z(), q.w()));
+  tf_T.setOrigin(tf2::Vector3(T(0, 3), T(1, 3), T(2, 3)));
   return tf_T;
 }
 

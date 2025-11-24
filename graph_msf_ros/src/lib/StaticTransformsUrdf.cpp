@@ -6,17 +6,17 @@ Please see the LICENSE file that has been included as part of this package.
  */
 
 // ROS
-#include <ros/ros.h>
-#include <tf/transform_listener.h>
+#include <rclcpp/rclcpp.hpp>
+#include <tf2/LinearMath/Transform.h>
 
 // Workspace
 #include "graph_msf_ros/extrinsics/StaticTransformsUrdf.h"
 
 namespace graph_msf {
 
-StaticTransformsUrdf::StaticTransformsUrdf(ros::NodeHandle& privateNode) {
+StaticTransformsUrdf::StaticTransformsUrdf(std::shared_ptr<rclcpp::Node> node) {
   std::cout << YELLOW_START << "StaticTransformsUrdf" << GREEN_START << " Initializing..." << COLOR_END << std::endl;
-  privateNode_ = privateNode;
+  node_ = node;
 }
 
 void StaticTransformsUrdf::setup() {
@@ -25,14 +25,18 @@ void StaticTransformsUrdf::setup() {
 
   // Check whether description contains information
   std::string urdfDescriptionContent;
-  privateNode_.getParam(std::string("/") + urdfDescriptionName_, urdfDescriptionContent);
+  if (!node_->get_parameter(urdfDescriptionName_, urdfDescriptionContent)) {
+    throw std::runtime_error("StaticTransformsUrdf - Could not load description parameter.");
+  }
+  
   if (urdfDescriptionContent.empty()) {
     throw std::runtime_error("StaticTransformsUrdf - Could not load description, description empty.");
   }
 
   // load excavator model from URDF
-  double timeStep;
-  urdfModel_.initParam(urdfDescriptionName_);
+  if (!urdfModel_.initString(urdfDescriptionContent)) {
+    throw std::runtime_error("Failed to parse URDF model");
+  }
 
   // Initialize the KDL tree
   if (!kdl_parser::treeFromUrdfModel(urdfModel_, tree_)) {
@@ -64,14 +68,14 @@ void StaticTransformsUrdf::getRootTransformations(const KDL::SegmentMap::const_i
     KDL::Chain chain;
     tree_.getChain(rootName, child->second.segment.getName(), chain);
     // Compute trafo to root
-    tf::Transform T_root_element = tf::Transform::getIdentity();
+    tf2::Transform T_root_element = tf2::Transform::getIdentity();
     for (int i = 0; i < chain.getNrOfSegments(); ++i) {
       KDL::Frame frameToRoot = chain.getSegment(i).getFrameToTip();
       double x, y, z, w;
       frameToRoot.M.GetQuaternion(x, y, z, w);
-      tf::Quaternion q(x, y, z, w);
-      tf::Vector3 t(frameToRoot.p[0], frameToRoot.p[1], frameToRoot.p[2]);
-      T_root_element = T_root_element * tf::Transform(q, t);
+      tf2::Quaternion q(x, y, z, w);
+      tf2::Vector3 t(frameToRoot.p[0], frameToRoot.p[1], frameToRoot.p[2]);
+      T_root_element = T_root_element * tf2::Transform(q, t);
     }
     // Write into buffer
     ElementToRoot elementToRoot(T_root_element, rootName, child->second.segment.getName());
@@ -82,12 +86,12 @@ void StaticTransformsUrdf::getRootTransformations(const KDL::SegmentMap::const_i
   }
 }
 
-tf::Transform StaticTransformsUrdf::kdlToTransform(const KDL::Frame& k) {
-  tf::Transform tf_T;
-  tf_T.setOrigin(tf::Vector3(k.p.x(), k.p.y(), k.p.z()));
+tf2::Transform StaticTransformsUrdf::kdlToTransform(const KDL::Frame& k) {
+  tf2::Transform tf_T;
+  tf_T.setOrigin(tf2::Vector3(k.p.x(), k.p.y(), k.p.z()));
   double qx, qy, qz, qw;
   k.M.GetQuaternion(qx, qy, qz, qw);
-  tf_T.setRotation(tf::Quaternion(qx, qy, qz, qw));
+  tf_T.setRotation(tf2::Quaternion(qx, qy, qz, qw));
 
   return tf_T;
 }

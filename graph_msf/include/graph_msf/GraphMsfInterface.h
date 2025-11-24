@@ -9,6 +9,7 @@ Please see the LICENSE file that has been included as part of this package.
 #define GRAPH_MSF__INTERFACE_H
 
 #include <Eigen/Eigen>
+#include <memory>
 #include <thread>
 
 // Workspace

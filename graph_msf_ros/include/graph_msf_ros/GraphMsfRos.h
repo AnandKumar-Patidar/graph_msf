@@ -10,11 +10,13 @@ Please see the LICENSE file that has been included as part of this package.
 
 // std
 #include <chrono>
+#include <memory>
 
 // ROS
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <ros/ros.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <builtin_interfaces/msg/time.hpp>
 
 // Workspace
 #include "graph_msf/GraphMsfInterface.h"
@@ -27,14 +29,14 @@ class GraphMsfRos : public GraphMsfInterface {
 
  protected:
   // Functions that need implementation
-  virtual void initializePublishers_(std::shared_ptr<ros::NodeHandle>& privateNodePtr) = 0;
-  virtual void initializeSubscribers_(std::shared_ptr<ros::NodeHandle>& privateNodePtr) = 0;
+  virtual void initializePublishers_(std::shared_ptr<rclcpp::Node>& nodePtr) = 0;
+  virtual void initializeSubscribers_(std::shared_ptr<rclcpp::Node>& nodePtr) = 0;
 
   // Commodity Functions to be shared
-  static void addToPathMsg(nav_msgs::PathPtr pathPtr, const std::string& frameName, const ros::Time& stamp, const Eigen::Vector3d& t,
+  static void addToPathMsg(std::shared_ptr<nav_msgs::msg::Path> pathPtr, const std::string& frameName, const builtin_interfaces::msg::Time& stamp, const Eigen::Vector3d& t,
                            const int maxBufferLength);
-  static void addToOdometryMsg(nav_msgs::OdometryPtr msgPtr, const std::string& fixedFrame, const std::string& movingFrame,
-                               const ros::Time& stamp, const Eigen::Matrix4d& T, const Eigen::Vector3d& W_v_W_F,
+  static void addToOdometryMsg(std::shared_ptr<nav_msgs::msg::Odometry> msgPtr, const std::string& fixedFrame, const std::string& movingFrame,
+                               const builtin_interfaces::msg::Time& stamp, const Eigen::Matrix4d& T, const Eigen::Vector3d& W_v_W_F,
                                const Eigen::Vector3d& W_w_W_F);
   long secondsSinceStart_();
 

@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
-<package>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
   <name>graph_msf_ros</name>
   <version>0.0.0</version>
 
@@ -11,20 +12,24 @@
   <license>BSD</license>
   <author email="nubertj@ethz.ch">Julian Nubert</author>
 
-  <buildtool_depend>catkin</buildtool_depend>
-  <build_depend>roscpp</build_depend>
-  <build_depend>graph_msf</build_depend>
-  <build_depend>kdl_parser</build_depend>
-  <build_depend>nav_msgs</build_depend>
-  <build_depend>tf</build_depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
 
-  <run_depend>roscpp</run_depend>
-  <run_depend>graph_msf</run_depend>
-  <run_depend>kdl_parser</run_depend>
-  <run_depend>nav_msgs</run_depend>
-  <run_depend>tf</run_depend>
+  <depend>rclcpp</depend>
+  <depend>graph_msf</depend>
+  <depend>kdl_parser</depend>
+  <depend>nav_msgs</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>urdf</depend>
+  <depend>urdfdom_headers</depend>
 
-  <test_depend>rostest</test_depend>
-  <test_depend>rosbag</test_depend>
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
 
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
 </package>

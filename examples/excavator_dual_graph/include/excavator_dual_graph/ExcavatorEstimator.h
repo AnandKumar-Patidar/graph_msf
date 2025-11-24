@@ -15,12 +15,14 @@ Please see the LICENSE file that has been included as part of this package.
 #include <message_filters/subscriber.h>
 #include <message_filters/sync_policies/exact_time.h>
 #include <message_filters/synchronizer.h>
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <sensor_msgs/Imu.h>
-#include <sensor_msgs/NavSatFix.h>
-#include <tf/transform_broadcaster.h>
-#include <tf/transform_listener.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/nav_sat_fix.hpp>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+#include <rclcpp/rclcpp.hpp>
 
 // Workspace
 #include "excavator_dual_graph/ExcavatorStaticTransforms.h"
@@ -36,7 +38,7 @@ namespace excavator_se {
 
 class ExcavatorEstimator : public graph_msf::GraphMsfRos {
  public:
-  ExcavatorEstimator(std::shared_ptr<ros::NodeHandle> privateNodePtr);
+  ExcavatorEstimator(std::shared_ptr<rclcpp::Node> nodePtr);
 
  private:
   // Publish State
@@ -44,13 +46,13 @@ class ExcavatorEstimator : public graph_msf::GraphMsfRos {
                      const Eigen::Vector3d& I_w_W_I) override;
 
   // Parameter Reading Commodity Function
-  void readParams_(const ros::NodeHandle& privateNode);
+  void readParams_(std::shared_ptr<rclcpp::Node> node);
 
-  void initializePublishers_(std::shared_ptr<ros::NodeHandle>& privateNodePtr) override;
+  void initializePublishers_(std::shared_ptr<rclcpp::Node>& nodePtr) override;
 
-  void initializeSubscribers_(std::shared_ptr<ros::NodeHandle>& privateNodePtr) override;
+  void initializeSubscribers_(std::shared_ptr<rclcpp::Node>& nodePtr) override;
 
-  void initializeMessages_(std::shared_ptr<ros::NodeHandle>& privateNodePtr);
+  void initializeMessages_(std::shared_ptr<rclcpp::Node>& nodePtr);
 
   // GNSS Handler
   std::shared_ptr<graph_msf::GnssHandler> gnssHandlerPtr_;
@@ -78,49 +80,48 @@ class ExcavatorEstimator : public graph_msf::GraphMsfRos {
   // ROS Related stuff ----------------------------
 
   // Callbacks
-  void imuCallback_(const sensor_msgs::Imu::ConstPtr& imuPtr);
-  void lidarOdometryCallback_(const nav_msgs::Odometry::ConstPtr& lidar_odom_ptr);
-  void gnssCallback_(const sensor_msgs::NavSatFix::ConstPtr& leftGnssPtr, const sensor_msgs::NavSatFix::ConstPtr& rightGnssPtr);
+  void imuCallback_(const sensor_msgs::msg::Imu::SharedPtr imuPtr);
+  void lidarOdometryCallback_(const nav_msgs::msg::Odometry::SharedPtr lidar_odom_ptr);
+  void gnssCallback_(const sensor_msgs::msg::NavSatFix::ConstSharedPtr& leftGnssPtr, const sensor_msgs::msg::NavSatFix::ConstSharedPtr& rightGnssPtr);
 
   // Node
-  ros::NodeHandle privateNode_;
+  std::shared_ptr<rclcpp::Node> node_;
 
   // Subscribers
   // Instances
-  ros::Subscriber subImu_;
-  ros::Subscriber subLidarOdometry_;
-  message_filters::Subscriber<sensor_msgs::NavSatFix> subGnssLeft_;
-  message_filters::Subscriber<sensor_msgs::NavSatFix> subGnssRight_;
-  tf::TransformListener tfListener_;
+  rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr subImu_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subLidarOdometry_;
+  message_filters::Subscriber<sensor_msgs::msg::NavSatFix> subGnssLeft_;
+  message_filters::Subscriber<sensor_msgs::msg::NavSatFix> subGnssRight_;
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
   // GNSS Sync Policy
-  typedef message_filters::sync_policies::ExactTime<sensor_msgs::NavSatFix, sensor_msgs::NavSatFix> GnssExactSyncPolicy;
-  boost::shared_ptr<message_filters::Synchronizer<GnssExactSyncPolicy>> gnssExactSyncPtr_;  // ROS Exact Sync Policy Message Filter
-  // TF
-  tf::TransformListener listener_;
+  typedef message_filters::sync_policies::ExactTime<sensor_msgs::msg::NavSatFix, sensor_msgs::msg::NavSatFix> GnssExactSyncPolicy;
+  std::shared_ptr<message_filters::Synchronizer<GnssExactSyncPolicy>> gnssExactSyncPtr_;  // ROS Exact Sync Policy Message Filter
 
   // Publishers
   // Odometry
-  ros::Publisher pubEstOdomImu_;
-  ros::Publisher pubEstMapImu_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pubEstOdomImu_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pubEstMapImu_;
   // Path
-  ros::Publisher pubEstOdomImuPath_;
-  ros::Publisher pubEstMapImuPath_;
-  ros::Publisher pubMeasMapGnssLPath_;
-  ros::Publisher pubMeasMapGnssRPath_;
-  ros::Publisher pubMeasMapLidarPath_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubEstOdomImuPath_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubEstMapImuPath_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubMeasMapGnssLPath_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubMeasMapGnssRPath_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubMeasMapLidarPath_;
   // TF
-  tf::TransformBroadcaster tfBroadcaster_;
+  std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
   // Messages
   // Odometry
-  nav_msgs::OdometryPtr odomImuMsgPtr_;
-  nav_msgs::OdometryPtr mapImuMsgPtr_;
+  std::shared_ptr<nav_msgs::msg::Odometry> odomImuMsgPtr_;
+  std::shared_ptr<nav_msgs::msg::Odometry> mapImuMsgPtr_;
   // Path
-  nav_msgs::PathPtr estOdomImuPathPtr_;
-  nav_msgs::PathPtr estMapImuPathPtr_;
-  nav_msgs::PathPtr measMapLeftGnssPathPtr_;
-  nav_msgs::PathPtr measMapRightGnssPathPtr_;
-  nav_msgs::PathPtr measMapLidarPathPtr_;
+  std::shared_ptr<nav_msgs::msg::Path> estOdomImuPathPtr_;
+  std::shared_ptr<nav_msgs::msg::Path> estMapImuPathPtr_;
+  std::shared_ptr<nav_msgs::msg::Path> measMapLeftGnssPathPtr_;
+  std::shared_ptr<nav_msgs::msg::Path> measMapRightGnssPathPtr_;
+  std::shared_ptr<nav_msgs::msg::Path> measMapLidarPathPtr_;
 };
 }  // namespace excavator_se
 #endif  // end M545ESTIMATORGRAPH_H
